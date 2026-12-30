@@ -659,7 +659,8 @@ function viewMe(){
   return `<div class="stack">${banner()}
   <div class="hero"><div style="min-width:0"><div class="eyebrow">Started ${nice(p.startDate||today())}</div><h1 style="margin-top:4px">${esc(p.name)}</h1>
     <p class="bubble">${esc(p.age)} years · ${ft} ft ${inch} in (${fmt(p.heightCm)} cm)<br>Started at ${fmt(p.startWeight)} kg and ${fmt(p.startWaist)} cm waist</p></div>${sproutSvg(Math.min(1,got/W.length+0.2))}</div>
-  <div class="row"><button class="btn soft" style="flex:1" data-act="editprofile">Edit details</button>${downloads?'<button class="btn soft" style="flex:1" data-act="export">Export CSV</button>':''}</div>
+  <div class="row"><button class="btn soft" style="flex:1" data-act="editprofile">Edit details</button>${downloads?'<button class="btn soft" style="flex:1" data-act="export">Export CSV</button>':''}${S.mode==='local'?'<button class="btn soft" style="flex:1" data-act="copyout">Copy to Claude</button>':''}</div>
+  <textarea class="inp" id="copyOut" rows="5" readonly hidden aria-label="All your Sprout entries as text"></textarea>
 
   <div class="section-h"><h2>Wins</h2><span class="tiny muted num">${got} of ${W.length}</span></div>
   <div class="wins">${W.map(([n,ok,ic])=>`<div class="win ${ok?'got':''}"><span class="medal">${ic}</span>${esc(n)}</div>`).join('')}</div>
@@ -742,6 +743,7 @@ document.addEventListener('click',e=>{
   if(a==='tdelok'){const t=S.config.trackers.find(x=>x.id===b.dataset.id);if(t)t.archived=true;V.confirm=null;saveConfig();route();toast('Tracker removed');return}
   if(a==='editprofile'){V.edit='profile';V.setupUnit='ft';route();window.scrollTo(0,0);return}
   if(a==='export'){exportCsv();return}
+  if(a==='copyout'){copyToClaude();return}
 });
 document.addEventListener('input',e=>{if(e.target.closest('#logForm'))logDirty=true});
 
@@ -800,6 +802,13 @@ document.addEventListener('submit',e=>{
   }
 });
 
+/* Copies every entry as text, to paste into Claude. Changes nothing here. */
+function copyToClaude(){
+  const text=JSON.stringify({app:'sprout',version:1,copiedAt:new Date().toISOString(),data:{profile:S.profile,config:S.config,days:S.days}});
+  const byHand=()=>{const o=document.getElementById('copyOut');if(!o)return;o.value=text;o.hidden=false;o.focus();o.select();o.setSelectionRange(0,text.length);toast('Copy the selected text')};
+  if(!navigator.clipboard||!navigator.clipboard.writeText){byHand();return}
+  navigator.clipboard.writeText(text).then(()=>toast('Copied. Now paste it into Claude'),byHand);
+}
 async function exportCsv(){
   if(!downloads)return;
   const hs=S.config.habits,ts=S.config.trackers;
